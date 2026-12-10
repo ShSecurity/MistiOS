@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import queue
+import re
 import shutil
 import struct
 import subprocess
@@ -58,7 +59,7 @@ class Guest:
                 data.extend(self.output.get(timeout=0.15))
             except queue.Empty:
                 continue
-            if data.endswith(b'misti> '):
+            if data.endswith(b'> ') and re.search(rb'(?:^|\n)misti:/[^\r\n]*> $', data):
                 return data.decode('ascii', errors='replace')
         raise AssertionError(f'Prompt missing: {data!r}')
 
@@ -92,16 +93,28 @@ def run():
             guest.cmd('pwx\x1b[D\x1b[3~d', '\r\n/\r\n')
             guest.cmd('history', '\r\npwd\r\n')
             guest.cmd('mkdir /demo', 'Created')
-            guest.cmd('cd demo', 'misti> ')
+            guest.cmd('cd /de\t', 'misti:/demo> ')
+            guest.cmd('ls', '(empty directory)')
+            guest.cmd('cd missing', 'Directory not found: missing\r\nmisti:/demo> ')
             guest.cmd('pwd', '\r\n/demo\r\n')
             guest.cmd('mkdir sub', 'Created')
+            guest.cmd('cd sub', 'misti:/demo/sub> ')
+            guest.cmd('cd ..', 'misti:/demo> ')
             guest.cmd('write sub/large ' + payload, 'Written')
             guest.cmd('write sub/large ' + payload + 'y', 'Too long')
             guest.cmd('cat ./sub/large', '\r\n' + payload + '\r\n')
             guest.cmd('cp sub/large copy', 'Copied')
-            guest.cmd('cd ../../', 'misti> ')
+            guest.cmd('ls -l sub', 'Directory /demo/sub\r\nTYPE  NAME  SIZE\r\nFILE  large  255 B')
+            guest.cmd('cat sub/la\t', '\r\n' + payload + '\r\n')
+            guest.cmd('append sub/large y', 'Too long')
+            guest.cmd('append notes first', 'Appended')
+            guest.cmd('append notes second', 'Appended')
+            guest.cmd('tree', '\r\n/demo\r\n  sub/\r\n    large\r\n')
+            guest.cmd('df', 'Entries: 6/16 used, 10 free')
+            guest.cmd('cd ../../', 'misti:/> ')
             guest.cmd('mv /demo /renamed', 'Moved')
             guest.cmd('ls /', '\r\nrenamed/\r\n')
+            guest.cmd('ls -l /', '\r\nDIR   renamed/\r\n')
             guest.cmd('mv /renamed /renamed/sub/loop', 'Invalid destination')
             guest.cmd('cat /renamed/sub/large', '\r\n' + payload + '\r\n')
             guest.cmd('rmdir /renamed', 'Directory not empty')
@@ -111,6 +124,7 @@ def run():
         with Guest(disk) as guest:
             guest.cmd('cat /renamed/sub/large', '\r\n' + payload + '\r\n')
             guest.cmd('cat /renamed/copy', 'File not found')
+            guest.cmd('cat /renamed/notes', '\r\nfirst\r\nsecond\r\n')
             guest.cmd('write /latest newest', 'Written')
             guest.reboot()
         print('PASS directory, file contents and deletion survive shutdown and restart')

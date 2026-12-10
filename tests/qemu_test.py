@@ -23,12 +23,12 @@ def expect(token,timeout=15):
 def cmd(s,expected=None):
     for c in s+'\n':
         p.stdin.write(c.encode());p.stdin.flush();time.sleep(.018)
-    data=expect('misti> ')
+    data=expect('misti:/> ')
     if expected is not None:assert expected in data,(s,expected,data)
     print('PASS',s,flush=True);outcomes.append(s);return data
 def pause(t=1):time.sleep(t)
 try:
-    expect('misti> ');print('PASS boot',flush=True)
+    expect('misti:/> ');print('PASS boot',flush=True)
     cmd('help','SYSTEM:');cmd('selftest','SELFTEST 3/3')
     cmd('alloc','slot=0');cmd('pages','0x01000000');cmd('free 0','Freed');cmd('free 0','Invalid slot')
     cmd('write nota hola misti','Written');cmd('cat nota','hola misti');cmd('ls','nota');cmd('rm nota','Removed');cmd('cat nota','File not found')

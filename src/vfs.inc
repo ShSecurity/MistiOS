@@ -183,12 +183,61 @@ static int new_entry(const char *path,int type) {
     }
     return -1;
 }
-static void list_directory(const char *path) {
-    for(int i=0;i<FILES;i++)if(fs[i].used&&below(fs[i].name,path)) {
-        const char *name=fs[i].name+len(path)+(len(path)>1);
-        const char *p=name;
-        while(*p&&*p!='/')p++;
-        if(*p)continue;
+static const char *direct_child(const struct file *entry,const char *dir) {
+    if(!entry->used||!below(entry->name,dir))return 0;
+    const char *name=entry->name+len(dir)+(len(dir)>1);
+    for(const char *p=name;*p;p++)if(*p=='/')return 0;
+    return name;
+}
+static void tree_directory(const char *dir,u32 depth) {
+    for(int i=0;i<FILES;i++) {
+        const char *name=direct_child(&fs[i],dir);
+        if(!name)continue;
+        for(u32 level=0;level<depth;level++)say("  ");
+        say(name);
+        if(fs[i].used==DIRECTORY) {
+            line("/");
+            tree_directory(fs[i].name,depth+1);
+        } else ch('\n');
+    }
+}
+static void disk_usage(void) {
+    u32 files=0,dirs=0,bytes=0;
+    for(int i=0;i<FILES;i++) {
+        if(fs[i].used==DIRECTORY)dirs++;
+        else if(fs[i].used==REGULAR) {
+            files++;
+            bytes+=len(fs[i].data);
+        }
+    }
+    line(disk_enabled?"Volume: persistent IDE disk":"Volume: RAM");
+    say("Entries: ");
+    num(files+dirs);
+    say("/");
+    num(FILES);
+    say(" used, ");
+    num(FILES-files-dirs);
+    line(" free");
+    say("Files: ");
+    num(files);
+    say("  Directories: ");
+    num(dirs);
+    say("  Text: ");
+    num(bytes);
+    line(" B");
+}
+static void list_directory(const char *path,int detailed) {
+    int found=0;
+    if(detailed) {
+        say("Directory ");
+        line(path);
+        line("TYPE  NAME  SIZE");
+    }
+    for(int i=0;i<FILES;i++) {
+        const char *name=direct_child(&fs[i],path);
+        if(!name)continue;
+        found=1;
+        if(detailed)say(fs[i].used==DIRECTORY?"DIR   ":"FILE  ");
         say(name);
         if(fs[i].used==DIRECTORY)line("/");
         else {
@@ -197,6 +246,7 @@ static void list_directory(const char *path) {
             line(" B");
         }
     }
+    if(!found)line("(empty directory)");
 }
 static int move_entry(const char *source,const char *target) {
     if(eq(target,"/")||filefind(target)>=0||below(target,source))return 0;
@@ -219,27 +269,48 @@ static int vfs_command(const char *c,const char *arg,char *rest) {
         line(cwd);
         return 1;
     }
-    if(eq(c,"cd")||eq(c,"ls")) {
-        const char *location=*arg?arg:eq(c,"cd")?"/":cwd;
-        if(!resolve(location,path)||!is_directory(path))line("Directory not found");
-        else if(eq(c,"cd"))copy(cwd,path,PATH_CAP);
-        else list_directory(path);
+    if(eq(c,"df")) {
+        if(*arg)line("Usage: df");
+        else disk_usage();
         return 1;
     }
-    int writing=eq(c,"write"),touching=eq(c,"touch"),mkdir=eq(c,"mkdir");
+    int changing=eq(c,"cd"),listing=eq(c,"ls"),tree=eq(c,"tree");
+    if(changing||listing||tree) {
+        int detailed=listing&&eq(arg,"-l");
+        const char *location=detailed?word(&rest):arg;
+        if(*word(&rest))line(changing?"Usage: cd [DIR]":tree?"Usage: tree [DIR]":"Usage: ls [-l] [DIR]");
+        else {
+            if(!*location)location=changing?"/":cwd;
+            if(!resolve(location,path)||!is_directory(path)) {
+                say("Directory not found: ");
+                line(location);
+            } else if(changing)copy(cwd,path,PATH_CAP);
+            else if(tree) {
+                line(path);
+                tree_directory(path,1);
+            } else list_directory(path,detailed);
+        }
+        return 1;
+    }
+    int appending=eq(c,"append"),writing=appending||eq(c,"write");
+    int touching=eq(c,"touch"),mkdir=eq(c,"mkdir");
     int cat=eq(c,"cat"),rm=eq(c,"rm"),rmdir=eq(c,"rmdir"),cp=eq(c,"cp"),mv=eq(c,"mv");
     if(!(writing||touching||mkdir||cat||rm||rmdir||cp||mv))return 0;
     int valid=resolve(arg,path);
     int i=valid?filefind(path):-1;
     if(writing||touching||mkdir) {
-        if(writing&&len(rest)>=DATA_CAP)line("Too long");
+        u32 offset=appending&&i>=0&&fs[i].used==REGULAR?len(fs[i].data):0;
+        if(writing&&offset+!!offset+len(rest)>=DATA_CAP)line("Too long");
         else {
             if(valid&&i<0)i=new_entry(path,mkdir?DIRECTORY:REGULAR);
             else if(mkdir)i=-1;
             if(i<0||(!mkdir&&fs[i].used!=REGULAR))line("Invalid name or VFS full");
             else {
-                if(writing)copy(fs[i].data,rest,DATA_CAP);
-                if(save_volume())line(writing?"Written":"Created");
+                if(writing) {
+                    if(offset)fs[i].data[offset++]='\n';
+                    copy(fs[i].data+offset,rest,DATA_CAP-offset);
+                }
+                if(save_volume())line(appending?"Appended":writing?"Written":"Created");
             }
         }
     } else if(i<0||(!mv&&fs[i].used!=(rmdir?DIRECTORY:REGULAR))) {

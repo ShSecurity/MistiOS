@@ -137,7 +137,12 @@ static const char keys[128]= {
 };
 enum { KEY_UP=256, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_HOME, KEY_END, KEY_DELETE };
 static int input(void) {
-    static int shift,extended,escape;
+    static int shift,extended,escape,caps,caps_pressed;
+    static const char shifted[128]={
+        [2]='!',[3]='@',[4]='#',[5]='$',[6]='%',[7]='^',[8]='&',[9]='*',
+        [10]='(',[11]=')',[12]='_',[13]='+',[26]='{',[27]='}',[39]=':',
+        [40]='"',[41]='~',[43]='|',[51]='<',[52]='>',[53]='?'
+    };
     if(in(0x3fd)&1) {
         int c=in(0x3f8);
         if(c==27) {
@@ -183,11 +188,19 @@ static int input(void) {
                 default:return 0;
             }
         }
-        if(s==42||s==54)shift=1;
-        else if(s==170||s==182)shift=0;
+        if(s==42)shift|=1;
+        else if(s==54)shift|=2;
+        else if(s==170)shift&=~1;
+        else if(s==182)shift&=~2;
+        else if(s==58) {
+            if(!caps_pressed)caps=!caps;
+            caps_pressed=1;
+        } else if(s==186)caps_pressed=0;
         else if(s<128) {
             char c=keys[s];
-            if(shift&&c>='a'&&c<='z')c-=32;
+            if(c>='a'&&c<='z') {
+                if((shift!=0)!=caps)c-=32;
+            } else if(shift&&shifted[s])c=shifted[s];
             return c;
         }
     }
@@ -652,10 +665,11 @@ static void help(void) {
     line("     sched rr|fcfs|sjf|prio | syncdemo | counter");
     line("     pause PID | resume PID | group PID | bench");
     line("MEM: mem alloc free SLOT pages");
-    line("VFS: pwd | cd [DIR] | ls [DIR] | mkdir DIR | rmdir DIR");
+    line("VFS: pwd | cd [DIR] | ls [-l] [DIR] | mkdir DIR | rmdir DIR");
     line("     touch PATH | write PATH TEXT | cat PATH | rm PATH");
-    line("     cp SOURCE DEST | mv SOURCE DEST");
-    line("EDIT: arrows, Home, End, Delete, Tab completion, history");
+    line("     cp SOURCE DEST | mv SOURCE DEST | tree [DIR] | df");
+    line("     append PATH TEXT");
+    line("EDIT: arrows, Home, End, Delete, Tab completes commands and paths");
     line("LOCKS: deadlock detect recover | status");
 }
 /* Shell commands execute in the guest kernel, not on the host. */
@@ -889,7 +903,8 @@ static const char *const commands[]={
     "help","about","clear","theme","uptime","top","status","log","selftest","reboot",
     "metrics","ps","spawn","thread","kill","sched","syncdemo","counter","pause",
     "resume","group","bench","mem","alloc","free","pages","pwd","cd","ls","mkdir",
-    "rmdir","touch","write","cat","rm","cp","mv","deadlock","detect","recover","history"
+    "rmdir","touch","write","append","cat","rm","cp","mv","tree","df",
+    "deadlock","detect","recover","history"
 };
 static void cursor_left(void) {
     if(pos) {
@@ -908,29 +923,72 @@ static void replace_line(char *buf,u32 *size,u32 *at,const char *replacement) {
     *size=len(buf);
     while(*at<*size)ch(buf[(*at)++]);
 }
+static const char *const path_commands[]={
+    "ls","cd","mkdir","rmdir","touch","write","append","cat","rm","cp","mv","tree"
+};
+static int accepts_path(const char *buf,u32 start) {
+    for(u32 i=0;i<sizeof(path_commands)/sizeof(path_commands[0]);i++) {
+        const char *name=path_commands[i];
+        u32 size=len(name);
+        if(!prefix(buf,name)||buf[size]!=' ')continue;
+        u32 args=0;
+        for(u32 j=size;j<start;j++)if(buf[j]!=' '&&buf[j-1]==' ')args++;
+        return args==0||((eq(name,"cp")||eq(name,"mv"))&&args==1);
+    }
+    return 0;
+}
 static void complete(char *buf,u32 *size,u32 *at) {
     if(!*size||*at!=*size)return;
     buf[*size]=0;
+    u32 start=*size;
+    while(start&&buf[start-1]!=' ')start--;
     const char *match=0;
-    for(u32 i=0;i<sizeof(commands)/sizeof(commands[0]);i++)if(prefix(commands[i],buf)) {
-        if(match)return;
-        match=commands[i];
-    }
-    if(match) {
-        for(const char *p=match+*size;*p;p++) {
-            buf[(*size)++]=*p;
-            ch(*p);
+    char ending=' ';
+    u32 typed=*size-start;
+    if(!start) {
+        for(u32 i=0;i<sizeof(commands)/sizeof(commands[0]);i++)if(prefix(commands[i],buf)) {
+            if(match)return;
+            match=commands[i];
         }
-        buf[(*size)++]=' ';
-        ch(' ');
-        *at=*size;
+    } else if(accepts_path(buf,start)) {
+        u32 base=*size;
+        while(base>start&&buf[base-1]!='/')base--;
+        char dir[PATH_CAP],arg[PATH_CAP];
+        u32 prefix_len=base-start;
+        if(prefix_len>=PATH_CAP)return;
+        if(prefix_len)copy(arg,buf+start,prefix_len+1);
+        else copy(arg,".",PATH_CAP);
+        if(!resolve(arg,dir)||!is_directory(dir))return;
+        typed=*size-base;
+        for(int i=0;i<FILES;i++)if(fs[i].used&&below(fs[i].name,dir)) {
+            const char *name=fs[i].name+len(dir)+(len(dir)>1);
+            const char *end=name;
+            while(*end&&*end!='/')end++;
+            if(*end||!prefix(name,buf+base))continue;
+            if(match)return;
+            match=name;
+            ending=fs[i].used==DIRECTORY?'/':' ';
+        }
     }
+    if(!match||*size+len(match)-typed+1>=LINE_CAP)return;
+    for(const char *p=match+typed;*p;p++) {
+        buf[(*size)++]=*p;
+        ch(*p);
+    }
+    buf[(*size)++]=ending;
+    ch(ending);
+    *at=*size;
+}
+static void prompt(void) {
+    say("misti:");
+    say(cwd);
+    say("> ");
 }
 static void shell(void) {
     char buf[LINE_CAP];
     u32 n=0,at=0,history_pos=0;
     int overflow=0;
-    say("misti> ");
+    prompt();
     for(;;) {
         int c=input();
         if(!c) {
@@ -955,7 +1013,7 @@ static void shell(void) {
             n=at=0;
             overflow=0;
             history_pos=history_count;
-            say("misti> ");
+            prompt();
         } else if(c==KEY_LEFT||c==KEY_HOME) {
             while(at) {
                 cursor_left();

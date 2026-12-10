@@ -21,6 +21,10 @@ Para compilar: `make clean all`. Para verificar el ELF: `python3 tests/static_te
 
 ## Consola y disco virtual
 
+El prompt muestra la ruta absoluta actual, por ejemplo, `misti:/prueba>`. `ls` indica
+si un directorio está vacío. `ls -l [RUTA]` muestra la ruta consultada, los tipos de
+entrada y los tamaños de archivo.
+
 Los lanzadores crean `mistios-datos.img` al primer arranque. Es un disco IDE virtual de 1 MiB.
 Reutiliza la imagen para conservar tus archivos. Cierra QEMU antes de copiarla como respaldo.
 Cada cambio guarda una instantánea con suma de verificación y conserva la última instantánea
@@ -28,12 +32,15 @@ válida. Si arrancas sin disco, el VFS funciona en RAM y muestra `VFS: RAM only`
 
 - Las flechas izquierda y derecha, Inicio, Fin y Supr editan la línea. Las flechas arriba
   y abajo recorren ocho comandos recientes. `history` los muestra en pantalla.
-- Tab completa el nombre del comando cuando el prefijo tiene una sola coincidencia.
+- Tab completa comandos y rutas existentes cuando el prefijo tiene una sola coincidencia.
 - `pwd`, `cd RUTA`, `ls [RUTA]`, `mkdir RUTA` y `rmdir RUTA` permiten navegar y crear
   directorios. `cd ..` sube un nivel. `rmdir` requiere un directorio vacío y fuera de uso.
 - `touch`, `write`, `cat`, `rm`, `cp ORIGEN DESTINO` y `mv ORIGEN DESTINO` aceptan rutas
   absolutas o relativas. `cp` copia archivos y `mv` también mueve directorios. Usa nombres
   sin espacios y especifica una ruta de destino libre.
+- `tree [RUTA]` muestra los subdirectorios y sus archivos. `df` indica el tipo de volumen,
+  las entradas libres y el total de bytes de texto. `append RUTA TEXTO` añade una línea
+  y conserva el contenido anterior.
 - El volumen admite 16 entradas entre archivos y directorios, rutas de hasta 95 caracteres
   y archivos de texto de hasta 255 caracteres.
 
