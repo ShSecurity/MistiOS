@@ -1,0 +1,6 @@
+Verificación local de generación
+- gcc -m32 -ffreestanding -Wall -Wextra -Werror: PASS (compilado y enlazado).
+- tests/static_test.py: PASS ELF32 / i386 / Multiboot checksum / entry / segment bounds / no undefined symbols.
+- tests/qemu_test.py: BLOCKED: QEMU not installed. Install QEMU and rerun.
+- apt-get: resolución DNS de deb.debian.org falló; paquete qemu-system-x86 no disponible.
+No se ejecutó ninguna prueba funcional en QEMU. No existen capturas ni métricas dinámicas verificadas todavía.

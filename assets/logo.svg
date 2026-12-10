@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="300" viewBox="0 0 900 300">
+<title>MistiOS — identidad visual</title>
+<rect width="900" height="300" rx="24" fill="#161b20"/>
+<g transform="translate(38 35)" fill="none" stroke-linejoin="round" stroke-linecap="round">
+<rect x="3" y="3" width="224" height="224" rx="42" stroke="#414a51" stroke-width="3"/>
+<path d="M25 171 92 71 123 113 148 88 207 171" stroke="#f1f0e9" stroke-width="13"/>
+<path d="M71 101 92 71 112 99" stroke="#ef644d" stroke-width="13"/>
+<path d="M25 191H207" stroke="#ef644d" stroke-width="9"/>
+</g><text x="305" y="152" font-family="DejaVu Sans,sans-serif" font-size="89" font-weight="bold" fill="#f1f0e9">Misti<tspan fill="#ef644d">OS</tspan></text>
+<text x="312" y="210" font-family="DejaVu Sans,sans-serif" font-size="22" letter-spacing="5" fill="#aeb9bf">KERNEL EDUCATIVO · AREQUIPA</text></svg>
