@@ -25,5 +25,9 @@ if not exist "build\mistios.elf" (
  pause
  exit /b 1
 )
-"%QEMU%" -m 64M -kernel "build\mistios.elf" -serial stdio -no-reboot
+if not exist "mistios-datos.img" (
+ powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; try { $disk=[IO.File]::Open('mistios-datos.img','CreateNew','Write','None') } catch [IO.IOException] { if (Test-Path -LiteralPath mistios-datos.img) { exit 0 }; throw }; try { $disk.SetLength(1048576) } finally { $disk.Dispose() }"
+ if errorlevel 1 exit /b 1
+)
+"%QEMU%" -m 64M -kernel "build\mistios.elf" -drive "file=mistios-datos.img,format=raw,if=ide,index=0" -serial stdio -no-reboot
 if errorlevel 1 pause

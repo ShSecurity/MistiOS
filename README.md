@@ -19,6 +19,27 @@ sudo apt install qemu-system-x86 gcc-multilib binutils make python3 git
 ```
 Para compilar: `make clean all`. Para verificar el ELF: `python3 tests/static_test.py`. Para ejecutar pruebas reales: `make test`. En Windows con WSL Ubuntu instalado, `Compilar_WSL.bat` y `Probar_WSL.bat` realizan las operaciones equivalentes (instala también QEMU dentro de WSL para probar).
 
+## Consola y disco virtual
+
+Los lanzadores crean `mistios-datos.img` al primer arranque. Es un disco IDE virtual de 1 MiB.
+Reutiliza la imagen para conservar tus archivos. Cierra QEMU antes de copiarla como respaldo.
+Cada cambio guarda una instantánea con suma de verificación y conserva la última instantánea
+válida. Si arrancas sin disco, el VFS funciona en RAM y muestra `VFS: RAM only`.
+
+- Las flechas izquierda y derecha, Inicio, Fin y Supr editan la línea. Las flechas arriba
+  y abajo recorren ocho comandos recientes. `history` los muestra en pantalla.
+- Tab completa el nombre del comando cuando el prefijo tiene una sola coincidencia.
+- `pwd`, `cd RUTA`, `ls [RUTA]`, `mkdir RUTA` y `rmdir RUTA` permiten navegar y crear
+  directorios. `cd ..` sube un nivel. `rmdir` requiere un directorio vacío y fuera de uso.
+- `touch`, `write`, `cat`, `rm`, `cp ORIGEN DESTINO` y `mv ORIGEN DESTINO` aceptan rutas
+  absolutas o relativas. `cp` copia archivos y `mv` también mueve directorios. Usa nombres
+  sin espacios y especifica una ruta de destino libre.
+- El volumen admite 16 entradas entre archivos y directorios, rutas de hasta 95 caracteres
+  y archivos de texto de hasta 255 caracteres.
+
+Para demostrar persistencia, ejecuta `mkdir /demo`, `write /demo/nota hola` y `reboot`.
+Vuelve a abrir el lanzador y ejecuta `cat /demo/nota`. Debe mostrar `hola`.
+
 ## Demostración
 
 1. `help`, `about`, `selftest` (se esperan 3/3 comprobaciones internas).
@@ -41,12 +62,12 @@ Para compilar: `make clean all`. Para verificar el ELF: `python3 tests/static_te
 | Threads/sincronización | Pilas propias, página compartida por grupo, semáforo y dos mutex |
 | Memoria | CR3/CR0 reales, páginas de 4 KiB, pool de 64 marcos, TLB invalidation |
 | E/S | VGA, teclado PS/2, COM1 y temporizador PIT por IRQ |
-| VFS | 16 archivos planos en RAM, hasta 255 caracteres por archivo |
+| VFS | 16 entradas, directorios y persistencia IDE virtual; hasta 255 caracteres por archivo |
 | Deadlocks | Grafo de espera de dos mutex, ciclo y recuperación por víctima |
 
 Adicionales: monitor `top`, métricas y benchmark, bitácora circular, temas de consola, autodiagnóstico, tiempo de actividad.
 
-**Límites deliberados:** todas las tareas se ejecutan en ring 0 en un espacio de direcciones común; la página por grupo permite observar recursos compartidos, pero no constituye aislamiento de procesos. El VFS es plano y volátil, no tiene persistencia en disco. La memoria usa un pool fijo y requiere 64 MiB en QEMU; no hay swapping ni ring 3. La consola es textual, no escritorio gráfico. FCFS y SJF mantienen el trabajo elegido hasta que bloquea o termina, salvo reserva de shell; prioridad usa menor número como mayor prioridad. No hay envejecimiento de prioridades. `metrics` muestra los PCB aún no reutilizados. La detección cubre ciclos de los dos mutex, no recursos arbitrarios. El teclado usa distribución US básica; el puerto serie es otra opción.
+**Límites deliberados:** todas las tareas se ejecutan en ring 0 en un espacio de direcciones común; la página por grupo permite observar recursos compartidos, pero no constituye aislamiento de procesos. El VFS usa un formato didáctico y funciona en RAM si se omite el disco virtual. La memoria usa un pool fijo y requiere 64 MiB en QEMU; no hay swapping ni ring 3. La consola es textual, no escritorio gráfico. FCFS y SJF mantienen el trabajo elegido hasta que bloquea o termina, salvo reserva de shell; prioridad usa menor número como mayor prioridad. No hay envejecimiento de prioridades. `metrics` muestra los PCB aún no reutilizados. La detección cubre ciclos de los dos mutex, no recursos arbitrarios. El teclado usa distribución US básica; el puerto serie es otra opción.
 
 ## Entregables
 
@@ -54,9 +75,14 @@ Adicionales: monitor `top`, métricas y benchmark, bitácora circular, temas de 
 - `build/mistios.elf`: ejecutable invitado.
 - `assets/`: logo SVG y PNG.
 - `docs/`: informe, manual, presentación, guion y plan de pruebas.
-- `tests/`: validación estática y pruebas de integración QEMU.
+- `tests/`: validación estática, integración QEMU y pruebas del VFS persistente.
 - `MistiOS.git.bundle`: repositorio Git local exportado. Para clonarlo: `git clone MistiOS.git.bundle MistiOS-repo`.
 
 ## Estado de verificación
 
-Compilación GCC con `-Wall -Wextra -Werror`: exit 0. Validación estática ELF/Multiboot: PASS. QEMU no estaba disponible en el entorno de generación y la instalación no pudo completarse por DNS. La ejecución y los resultados dinámicos están **pendientes**, no se presentan como observados. El script de integración produce `tests/qemu_transcript.txt` al ejecutarlo. El repositorio no se ha publicado en GitHub. El equipo debe completar los nombres, ejecutar las pruebas y adjuntar evidencia real antes de entregar.
+El ELF se recompiló con GCC y LD y pasó la validación estática. `make test` ejecuta la
+suite original y las pruebas de edición de consola, directorios y persistencia en QEMU.
+Las pruebas usan una imagen temporal independiente de los archivos del usuario.
+
+El informe, el manual y la presentación de `docs/` describen la entrega académica original.
+Esta guía refleja la ampliación, que sigue identificándose como MistiOS 1.0.0.
