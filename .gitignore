@@ -1,0 +1,5 @@
+build/*.o
+build/*.elf
+MistiOS.git.bundle
+tests/qemu_transcript.txt
+__pycache__/

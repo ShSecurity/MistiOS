@@ -1,0 +1,20 @@
+name: Build and test MistiOS
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  qemu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain and emulator
+        run: sudo apt-get update && sudo apt-get install -y gcc-multilib binutils make qemu-system-x86 python3
+      - name: Build and inspect ELF
+        run: make clean all && python3 tests/static_test.py
+      - name: Integration tests
+        run: make test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: MistiOS-test-evidence
+          path: |
+            build/mistios.elf
+            tests/qemu_transcript.txt
