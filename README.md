@@ -91,5 +91,8 @@ El ELF se recompiló con GCC y LD y pasó la validación estática. `make test` 
 suite original y las pruebas de edición de consola, directorios y persistencia en QEMU.
 Las pruebas usan una imagen temporal independiente de los archivos del usuario.
 
-El informe, el manual y la presentación de `docs/` describen la entrega académica original.
-Esta guía refleja la ampliación, que sigue identificándose como MistiOS 1.0.0.
+El informe técnico y el manual de `docs/` cubren la versión actual. El informe
+incluye la matriz de los nueve requisitos del docente y las referencias al código.
+El manual registra los 44 comandos. El plan de pruebas y el registro de verificación
+describen cómo se comprobaron las funciones. Consulte la carpeta `Evidencia/` del ZIP
+completo para ver los resultados. La presentación actualizada se conserva en Slides.
