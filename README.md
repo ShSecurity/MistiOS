@@ -81,7 +81,7 @@ Adicionales: monitor `top`, métricas y benchmark, bitácora circular, temas de 
 - `src/`: kernel y arranque; `Makefile`: compilación reproducible.
 - `build/mistios.elf`: ejecutable invitado.
 - `assets/`: logo SVG y PNG.
-- `docs/`: informe, manual, presentación, guion y plan de pruebas.
+- `docs/`: informe, manual, presentación y plan de pruebas.
 - `tests/`: validación estática, integración QEMU y pruebas del VFS persistente.
 - `MistiOS.git.bundle`: repositorio Git local exportado. Para clonarlo: `git clone MistiOS.git.bundle MistiOS-repo`.
 
